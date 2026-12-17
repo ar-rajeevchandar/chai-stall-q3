@@ -1,0 +1,45 @@
+name: chai-stall-q3
+
+services:
+  web:
+    image: ${CHAI_IMAGE:-chai-stall:1.0.0}
+    ports:
+      - "127.0.0.1:${CHAI_PORT:-18084}:8000"
+    environment:
+      DB_HOST: db
+      DB_NAME: chai_stall
+      DB_USER: chai
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    networks:
+      - chai-net
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: chai_stall
+      POSTGRES_USER: chai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chai", "-d", "chai_stall"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - chai-net
+
+networks:
+  chai-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
